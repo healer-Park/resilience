@@ -1,0 +1,445 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>회복탄력성 진단 (KRQ-53)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f3f4f6; color: #1f2937; }
+        .question-row:nth-child(even) { background-color: #f9fafb; }
+        
+        /* 터치 영역 최적화 */
+        .radio-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 60px;
+            cursor: pointer;
+        }
+        .radio-wrapper input { display: none; }
+        .radio-mark {
+            width: 28px;
+            height: 28px;
+            border: 2px solid #d1d5db;
+            border-radius: 50%;
+            background: white;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .radio-wrapper input:checked + .radio-mark {
+            border-color: #4f46e5;
+            background-color: #4f46e5;
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+        }
+        .radio-wrapper input:checked + .radio-mark::after {
+            content: '';
+            width: 12px;
+            height: 12px;
+            background: white;
+            border-radius: 50%;
+        }
+
+        /* 인쇄 설정 */
+        @media print { .no-print { display: none !important; } .print-area { box-shadow: none !important; margin: 0 !important; width: 100% !important; } }
+        
+        /* 가로 스크롤바 디자인 */
+        .custom-scrollbar::-webkit-scrollbar { height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #c7d2fe; border-radius: 10px; }
+
+        .scale-label { font-size: 10px; line-height: 1.2; margin-top: 4px; display: block; color: #6b7280; font-weight: normal; }
+    </style>
+</head>
+<body class="antialiased">
+
+<div id="app" class="max-w-3xl mx-auto min-h-screen flex flex-col">
+    <!-- Header -->
+    <header class="bg-indigo-700 text-white p-6 md:p-8 shadow-lg md:rounded-b-3xl">
+        <h1 class="text-2xl md:text-3xl font-bold tracking-tight">회복탄력성 진단 <span class="text-indigo-200 text-lg font-normal ml-2 font-mono">KRQ-53</span></h1>
+        <p class="mt-2 text-indigo-100 text-sm md:text-base opacity-90 font-light">나를 지탱하는 내면의 근육을 확인해보세요.</p>
+    </header>
+
+    <!-- Progress Tracker -->
+    <div class="px-6 -mt-4 no-print">
+        <div class="bg-white rounded-full h-3 shadow-md overflow-hidden flex border border-white">
+            <div id="progress-bar" class="bg-emerald-400 h-full transition-all duration-700 ease-out" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <main class="flex-grow p-4 md:p-6">
+        <!-- Intro Section -->
+        <section id="intro-section" class="bg-white rounded-3xl shadow-sm p-8 text-center border border-gray-100">
+            <div class="w-24 h-24 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-8">
+                <svg class="w-12 h-12 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            </div>
+            <h2 class="text-2xl font-bold mb-6">검사 안내</h2>
+            <div class="text-left text-gray-600 space-y-4 mb-10 bg-gray-50 p-6 rounded-2xl text-sm leading-relaxed">
+                <p class="flex items-start"><span class="text-indigo-500 mr-2 font-bold">•</span> 총 <strong>53개 문항</strong>으로 구성되어 있습니다.</p>
+                <p class="flex items-start"><span class="text-indigo-500 mr-2 font-bold">•</span> 각 문항에 대해 자신과 가장 잘 맞는 정도를 <strong>1점 ~ 5점</strong> 사이에서 선택하세요.</p>
+                <p class="flex items-start"><span class="text-indigo-500 mr-2 font-bold">•</span> 너무 깊게 고민하기보다 솔직하고 직관적인 답변이 가장 정확합니다.</p>
+            </div>
+            <button onclick="startTest()" class="w-full md:w-auto bg-indigo-600 text-white px-16 py-5 rounded-2xl font-bold text-xl hover:bg-indigo-700 transform transition active:scale-95 shadow-xl shadow-indigo-100">
+                진단 시작하기
+            </button>
+        </section>
+
+        <!-- Test Section -->
+        <section id="test-section" class="hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div class="bg-white rounded-3xl shadow-sm overflow-hidden border border-gray-100">
+                <div class="bg-gray-50 px-6 py-5 border-b border-gray-100 flex justify-between items-center">
+                    <div>
+                        <span class="text-[10px] text-indigo-400 font-bold uppercase tracking-widest block mb-1">SECTION</span>
+                        <h3 id="category-title" class="font-bold text-gray-800 text-lg">자기조절능력</h3>
+                    </div>
+                    <span id="page-num" class="text-xs bg-indigo-600 text-white px-4 py-1.5 rounded-full font-bold">1 / 3</span>
+                </div>
+
+                <!-- Scale Legend -->
+                <div class="bg-indigo-50/50 px-4 py-3 flex justify-around text-[10px] md:text-xs text-indigo-700 border-b border-indigo-50 text-center font-medium">
+                    <div class="flex-1">1: 전혀 아님</div>
+                    <div class="flex-1">2: 아님</div>
+                    <div class="flex-1">3: 보통</div>
+                    <div class="flex-1">4: 그러함</div>
+                    <div class="flex-1">5: 매우 그러함</div>
+                </div>
+
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-sm md:text-base border-collapse min-w-[500px]">
+                        <thead>
+                            <tr class="text-[11px] text-gray-400 uppercase tracking-tighter border-b border-gray-100">
+                                <th class="p-4 text-left font-bold text-gray-500 bg-gray-50/30">문항</th>
+                                <th class="py-4 text-center w-14 bg-gray-50/30">1<span class="scale-label">전혀<br>아님</span></th>
+                                <th class="py-4 text-center w-14 bg-gray-50/30">2<span class="scale-label">그렇지<br>않다</span></th>
+                                <th class="py-4 text-center w-14 bg-gray-50/30">3<span class="scale-label">보통<br>이다</span></th>
+                                <th class="py-4 text-center w-14 bg-gray-50/30">4<span class="scale-label">그러<br>하다</span></th>
+                                <th class="py-4 text-center w-14 bg-gray-50/30">5<span class="scale-label">매우<br>그러함</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="question-list">
+                            <!-- JS Injection -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="flex justify-between mt-8 gap-4 no-print">
+                <button id="prev-btn" onclick="prevPage()" class="flex-1 py-4 bg-white text-gray-400 font-bold rounded-2xl border border-gray-200 hover:bg-gray-50 transition active:scale-95">이전 단계</button>
+                <button id="next-btn" onclick="nextPage()" class="flex-[2] py-4 bg-indigo-600 text-white font-bold rounded-2xl hover:bg-indigo-700 transition disabled:opacity-30 shadow-lg shadow-indigo-100 active:scale-95">다음 단계</button>
+            </div>
+        </section>
+
+        <!-- Result Section -->
+        <section id="result-section" class="hidden print-area pb-12">
+            <div class="bg-white rounded-[2.5rem] shadow-2xl p-6 md:p-12 border border-gray-100 overflow-hidden relative">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-bl-full -mr-16 -mt-16"></div>
+                
+                <div class="text-center mb-12 relative">
+                    <h2 class="text-3xl font-black text-gray-800 mb-2">진단 결과 리포트</h2>
+                    <p id="result-date" class="text-indigo-400 text-sm font-medium"></p>
+                </div>
+
+                <!-- Score Visualization -->
+                <div class="flex flex-col items-center mb-12">
+                    <div class="relative w-56 h-56 flex items-center justify-center">
+                        <svg class="absolute w-full h-full -rotate-90">
+                            <circle cx="112" cy="112" r="100" stroke="#f1f5f9" stroke-width="16" fill="none" />
+                            <circle id="score-circle" cx="112" cy="112" r="100" stroke="url(#gradient)" stroke-width="16" fill="none" stroke-dasharray="628.3" stroke-dashoffset="628.3" stroke-linecap="round" class="transition-all duration-[1.5s] ease-out" />
+                            <defs>
+                                <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stop-color="#818cf8" />
+                                    <stop offset="100%" stop-color="#4f46e5" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <div class="text-center z-10">
+                            <span id="res-total-score" class="text-6xl font-black text-gray-800 tracking-tighter leading-none">0</span>
+                            <p class="text-indigo-400 font-bold mt-2 tracking-widest text-xs">TOTAL SCORE</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interpretation -->
+                <div id="res-interpretation" class="mb-12 p-8 rounded-[2rem] bg-indigo-50 border border-indigo-100/50">
+                    <div class="flex items-center mb-4">
+                        <div class="bg-indigo-600 text-white p-2 rounded-xl mr-3 shadow-lg shadow-indigo-200">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        </div>
+                        <h4 class="font-black text-indigo-900 text-lg uppercase">종합 분석</h4>
+                    </div>
+                    <p id="res-desc" class="text-indigo-800/80 text-base leading-relaxed font-medium"></p>
+                </div>
+
+                <!-- Detailed Chart -->
+                <div class="mb-14 h-[300px]">
+                    <canvas id="res-chart"></canvas>
+                </div>
+
+                <!-- Detailed Table -->
+                <div class="space-y-5">
+                    <h4 class="font-black text-gray-800 px-1 text-lg flex items-center">
+                        <span class="w-1.5 h-6 bg-emerald-400 mr-3 rounded-full"></span>영역별 상세 분석
+                    </h4>
+                    <div id="res-details" class="grid gap-4">
+                        <!-- JS Injection -->
+                    </div>
+                </div>
+
+                <!-- Buttons -->
+                <div class="mt-16 flex flex-col sm:flex-row gap-4 no-print">
+                    <button onclick="window.print()" class="flex-1 bg-gray-900 text-white font-bold py-5 rounded-[1.5rem] hover:bg-black transition flex items-center justify-center shadow-xl">
+                        <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                        결과 PDF 저장 / 인쇄
+                    </button>
+                    <button onclick="location.reload()" class="flex-1 bg-white text-indigo-600 border-2 border-indigo-100 font-bold py-5 rounded-[1.5rem] hover:bg-indigo-50 transition active:scale-95">다시 테스트하기</button>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- Custom Alert Modal -->
+<div id="alert-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-[2rem] p-10 max-w-sm w-full shadow-2xl transform transition-all scale-in">
+        <div class="w-16 h-16 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mb-6 mx-auto">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+        </div>
+        <h3 class="text-2xl font-black text-gray-800 mb-3 text-center tracking-tight text-balance">답변하지 않은 문항이 있습니다</h3>
+        <p class="text-gray-500 mb-8 text-center leading-relaxed">모든 문항에 체크하셔야 정확한 진단 결과를 확인하실 수 있습니다.</p>
+        <button onclick="closeModal()" class="w-full bg-gray-900 text-white py-4 rounded-2xl font-bold hover:bg-black transition shadow-lg shadow-gray-200">확인했습니다</button>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { id: 1, text: "나는 어려운 일이 닥쳤을 때 감정을 통제 할 수 있다.", rev: false },
+        { id: 2, text: "내가 무슨 생각을 하면, 그 생각이 내 기분에 어떤 영향을 미칠지 잘 알아챈다.", rev: false },
+        { id: 3, text: "논쟁거리가 되는 문제를 가족이나 친구들과 토론할 때 내 감정을 잘 통제할 수 있다.", rev: false },
+        { id: 4, text: "집중해야 할 중요한 일이 생기면 신바람이 나기보다는 더 스트레스를 받는 편이다.", rev: true },
+        { id: 5, text: "나는 내 감정에 잘 휘말린다.", rev: true },
+        { id: 6, text: "때때로 내 감정적인 문제 때문에 학교나 직장에서 공부하거나 일할 때 집중하기 힘들다.", rev: true },
+        { id: 7, text: "당장 해야 할 일이 있으면 나는 어떠한 유혹이나 방해도 잘 이겨내고 할 일을 한다.", rev: false },
+        { id: 8, text: "아무리 당황스럽고 어려운 상황이 닥쳐도, 나는 내가 어떤 생각을 하고 있는지 스스로 잘 안다.", rev: false },
+        { id: 9, text: "누군가가 나에게 화를 낼 경우 나는 우선 그 사람의 의견을 잘 듣는다.", rev: false },
+        { id: 10, text: "일이 생각대로 잘 안 풀리면 쉽게 포기하는 편이다.", rev: true },
+        { id: 11, text: "평소 경제적인 소비나 지출 규모에 대해 별 다른 계획 없이 지낸다.", rev: true },
+        { id: 12, text: "미리 계획을 세우기 보다는 즉흥적으로 일을 처리하는 편이다.", rev: true },
+        { id: 13, text: "문제가 생기면 여러 가지 가능한 해결 방안에 대해 먼저 생각한 후에 해결하려고 노력한다.", rev: false },
+        { id: 14, text: "어려운 일이 생기면 그 원인이 무엇인지 신중하게 생각한 후에 그 문제를 해결하려고 노력한다.", rev: false },
+        { id: 15, text: "나는 대부분의 상황에서 문제의 원인을 잘 알고 있다고 믿는다.", rev: false },
+        { id: 16, text: "나는 사건이나 상황을 잘 파악하지 못한다는 이야기를 종종 듣는다.", rev: true },
+        { id: 17, text: "문제가 생기면 나는 성급하게 결론을 내린다는 이야기를 종종 듣는다.", rev: true },
+        { id: 18, text: "어려운 일이 생기면 그 원인을 완전히 이해하지 못했다 하더라도 일단 빨리 해결하는 것이 좋다고 생각한다.", rev: true },
+        { id: 19, text: "나는 분위기나 대화 상대에 따라 대화를 잘 이끌어 갈 수 있다.", rev: false },
+        { id: 20, text: "나는 재치 있는 농담을 잘한다.", rev: false },
+        { id: 21, text: "나는 내가 표현하고자 하는 바에 대한 적절한 문구나 단어를 잘 찾아낸다.", rev: false },
+        { id: 22, text: "나는 윗사람과 대화하는 것이 부담스럽다.", rev: true },
+        { id: 23, text: "나는 대화 중에 다른 생각을 하느라 대화 내용을 놓칠 때가 종종 있다.", rev: true },
+        { id: 24, text: "대화를 할 때 하고 싶은 말을 다 하지 못하고 주저할 때가 종종 있다.", rev: true },
+        { id: 25, text: "사람들의 얼굴 표정을 보면 어떤 감정인지 알 수 있다.", rev: false },
+        { id: 26, text: "슬퍼하거나 화를 내거나 당황하는 사람을 보면 그들이 어떤 생각을 하는지 잘 알 수 있다.", rev: false },
+        { id: 27, text: "동료가 화를 낼 경우 나는 그 이유를 꽤 잘 아는 편이다.", rev: false },
+        { id: 28, text: "나는 사람들의 행동 방식을 때로 이해하기 힘들다.", rev: true },
+        { id: 29, text: "친한 친구나 애인 혹은 배우자로부터 '당신은 나를 이해 못해'라는 말을 종종 듣는다.", rev: true },
+        { id: 30, text: "동료와 친구들은 내가 자기 말을 잘 듣지 않는다고 한다.", rev: true },
+        { id: 31, text: "나는 내 주변 사람들로부터 사랑과 관심을 받고 있다.", rev: false },
+        { id: 32, text: "나는 내 친구들을 정말로 좋아한다.", rev: false },
+        { id: 33, text: "내 주변 사람들은 내 기분을 잘 이해한다.", rev: false },
+        { id: 34, text: "서로 도움을 주고 받는 친구가 별로 없는 편이다.", rev: true },
+        { id: 35, text: "나와 정기적으로 만나는 사람들은 대부분 나를 싫어하게 된다.", rev: true },
+        { id: 36, text: "서로 마음을 터놓고 얘기할 수 있는 친구가 거의 없다.", rev: true },
+        { id: 37, text: "열심히 일하면 언제나 보답이 있으리라고 생각한다.", rev: false },
+        { id: 38, text: "맞든 아니든, '아무리 어려운 문제라도 나는 해결할 수 있다'고 일단 믿는 것이 좋다고 생각한다.", rev: false },
+        { id: 39, text: "어려운 상황이 닥쳐도 나는 모든 일이 다 잘 해결될 거라고 확신한다.", rev: false },
+        { id: 40, text: "내가 어떤 일을 마치고 나면, 주변 사람들이 부정적인 평가를 할까봐 걱정한다.", rev: true },
+        { id: 41, text: "나에게 일어나는 대부분의 문제들은 나로서의 어쩔 수 없는 상황에 의해 발생한다고 믿는다.", rev: true },
+        { id: 42, text: "누가 나의 미래에 대해 물어보면, 성공한 나의 모습을 상상하기 힘들다.", rev: true },
+        { id: 43, text: "내 삶은 내가 생각하는 이상적인 삶에 가깝다.", rev: false },
+        { id: 44, text: "내 인생의 여러 가지 조건들은 만족스럽다.", rev: false },
+        { id: 45, text: "나는 내 삶에 만족한다.", rev: false },
+        { id: 46, text: "나는 내 삶에서 중요하다고 생각한 것들은 다 갖고 있다.", rev: false },
+        { id: 47, text: "나는 다시 태어나도 나의 현재 삶을 다시 살고 싶다.", rev: false },
+        { id: 48, text: "나는 다양한 종류의 많은 사람들에게 고마움을 느낀다.", rev: false },
+        { id: 49, text: "내가 고맙게 여기는 것들을 모두 적는다면, 아주 긴 목록이 될 것이다.", rev: false },
+        { id: 50, text: "나이가 들어갈수록 내 삶의 일부가 된 사람, 사건, 생활에 대해 감사하는 마음이 더 커져간다.", rev: false },
+        { id: 51, text: "나는 감사해야 할 것이 별로 없다.", rev: true },
+        { id: 52, text: "세상을 둘러볼 때, 내가 고마워 할 것은 별로 없다.", rev: true },
+        { id: 53, text: "사람이나 일에 대한 고마움을 한참 시간이 지난 후에야 겨우 느낀다.", rev: true }
+    ];
+
+    const pages = [
+        { title: "자기조절능력", start: 0, end: 17, avg: 63.5, sub: "감정조절, 충동통제, 원인분석" },
+        { title: "대인관계능력", start: 18, end: 35, avg: 67.8, sub: "소통능력, 공감능력, 자아확장" },
+        { title: "긍정성", start: 36, end: 52, avg: 63.4, sub: "자아낙관, 생활만족, 감사하기" }
+    ];
+
+    let currentPage = 0;
+    let userAnswers = {};
+    let chartInstance = null;
+
+    function startTest() {
+        document.getElementById('intro-section').classList.add('hidden');
+        document.getElementById('test-section').classList.remove('hidden');
+        renderQuestions();
+    }
+
+    function renderQuestions() {
+        const page = pages[currentPage];
+        const container = document.getElementById('question-list');
+        container.innerHTML = '';
+        
+        document.getElementById('category-title').innerText = page.title;
+        document.getElementById('page-num').innerText = `${currentPage + 1} / 3`;
+        document.getElementById('progress-bar').style.width = `${((currentPage) / 3) * 100}%`;
+
+        for (let i = page.start; i <= page.end; i++) {
+            const q = questions[i];
+            const tr = document.createElement('tr');
+            tr.className = 'question-row border-b border-gray-100 transition-colors';
+            
+            let html = `<td class="p-4 leading-snug"><span class="text-indigo-400 font-bold mr-3 text-xs tracking-tight">${q.id}.</span> <span class="font-medium text-gray-700">${q.text}</span></td>`;
+            for (let v = 1; v <= 5; v++) {
+                const checked = userAnswers[q.id] === v ? 'checked' : '';
+                html += `
+                    <td class="p-0">
+                        <label class="radio-wrapper">
+                            <input type="radio" name="q${q.id}" value="${v}" ${checked} onchange="saveAnswer(${q.id}, ${v})">
+                            <span class="radio-mark"></span>
+                        </label>
+                    </td>`;
+            }
+            tr.innerHTML = html;
+            container.appendChild(tr);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function saveAnswer(id, val) {
+        userAnswers[id] = val;
+    }
+
+    function nextPage() {
+        if (!isPageComplete()) {
+            document.getElementById('alert-modal').classList.remove('hidden');
+            return;
+        }
+        if (currentPage < 2) {
+            currentPage++;
+            renderQuestions();
+        } else {
+            showResults();
+        }
+    }
+
+    function prevPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            renderQuestions();
+        }
+    }
+
+    function isPageComplete() {
+        const page = pages[currentPage];
+        for (let i = page.start; i <= page.end; i++) {
+            if (!userAnswers[questions[i].id]) return false;
+        }
+        return true;
+    }
+
+    function closeModal() {
+        document.getElementById('alert-modal').classList.add('hidden');
+    }
+
+    function showResults() {
+        document.getElementById('test-section').classList.add('hidden');
+        document.getElementById('result-section').classList.remove('hidden');
+        document.getElementById('progress-bar').style.width = '100%';
+        document.getElementById('result-date').innerText = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+
+        const scores = { total: 0, c1: 0, c2: 0, c3: 0 };
+        questions.forEach(q => {
+            let s = userAnswers[q.id];
+            if (q.rev) s = 6 - s;
+            scores.total += s;
+            if (q.id <= 18) scores.c1 += s;
+            else if (q.id <= 36) scores.c2 += s;
+            else scores.c3 += s;
+        });
+
+        const scoreElem = document.getElementById('res-total-score');
+        scoreElem.innerText = scores.total;
+        
+        const circle = document.getElementById('score-circle');
+        const offset = 628.3 - (628.3 * (scores.total / 265));
+        circle.style.strokeDashoffset = offset;
+
+        const desc = document.getElementById('res-desc');
+        if (scores.total >= 200) {
+            desc.innerHTML = "당신은 <strong>매우 높은 회복탄력성</strong>을 보유하고 있습니다. 역경을 딛고 일어서는 것을 넘어, 시련을 성장의 기회로 활용할 수 있는 단단한 내면의 힘을 가지고 계시네요. 주변 사람들에게 긍정적인 영향력을 전파하는 리더로서의 자질이 충분합니다.";
+        } else if (scores.total >= 180) {
+            desc.innerHTML = "<strong>안정적인 회복탄력성</strong>을 보여주고 있습니다. 평균보다 높은 수준으로, 스트레스 상황에서도 평정심을 유지하고 본인의 페이스를 잘 찾아가는 편입니다. 지금의 긍정적인 습관들을 꾸준히 유지하시기 바랍니다.";
+        } else {
+            desc.innerHTML = "현재 <strong>회복탄력성이 다소 낮은 상태</strong>로 보입니다. 작은 부정적 자극에도 감정이 쉽게 흔들리거나 자존감이 낮아질 수 있는 시기입니다. 명상, 감사 일기 작성 등을 통해 감정을 조절하고 긍정적으로 상황을 바라보는 훈련이 도움이 될 것입니다.";
+        }
+
+        const detailContainer = document.getElementById('res-details');
+        const items = [
+            { name: "자기조절능력", score: scores.c1, avg: 63.5, icon: "🧠" },
+            { name: "대인관계능력", score: scores.c2, avg: 67.8, icon: "🤝" },
+            { name: "긍정성", score: scores.c3, avg: 63.4, icon: "☀️" }
+        ];
+
+        detailContainer.innerHTML = items.map(item => `
+            <div class="bg-white p-5 rounded-[1.5rem] flex justify-between items-center border border-gray-100 shadow-sm">
+                <div class="flex items-center">
+                    <div class="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center text-2xl mr-4 shadow-sm">${item.icon}</div>
+                    <div>
+                        <span class="block text-[10px] text-indigo-400 font-black uppercase tracking-widest">${item.name}</span>
+                        <span class="text-2xl font-black text-gray-800">${item.score} <span class="text-sm font-normal text-gray-300">/ 90</span></span>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter ${item.score >= item.avg ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-500'}">
+                        ${item.score >= item.avg ? 'GOOD' : 'EFFORT'}
+                    </span>
+                    <p class="text-[10px] text-gray-300 mt-1 font-bold">AVG: ${item.avg}</p>
+                </div>
+            </div>
+        `).join('');
+
+        const ctx = document.getElementById('res-chart').getContext('2d');
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: items.map(i => i.name),
+                datasets: [
+                    { label: '나의 점수', data: items.map(i => i.score), backgroundColor: '#4f46e5', borderRadius: 12, barThickness: 24 },
+                    { label: '한국인 평균', data: items.map(i => i.avg), backgroundColor: '#e2e8f0', borderRadius: 12, barThickness: 24 }
+                ]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { 
+                    x: { max: 90, display: false }, 
+                    y: { 
+                        grid: { display: false },
+                        border: { display: false },
+                        ticks: { font: { weight: 'bold', size: 12 } }
+                    } 
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>
